@@ -1,4 +1,3 @@
-import React from 'react';
 import RoleplayPage from './pages/RoleplayPage';
 
 function App() {

@@ -80,7 +80,7 @@ export class RealtimeClient {
 
       if (!sessionRes.ok) throw new Error('Failed to get realtime token');
       const sessionData = await sessionRes.json();
-      const ephemeralKey = sessionData.data?.client_secret?.value || sessionData.data?.value;
+      const ephemeralKey = sessionData.client_secret?.value ?? sessionData.value;
       if (!ephemeralKey) throw new Error('Ephemeral token is missing from response');
 
       // 3. Setup WebRTC
@@ -119,8 +119,12 @@ export class RealtimeClient {
 
         if (event.type === 'session.created') {
           this.config.onStatusChange('Connected');
-          // Send session.update to setup instructions and VAD
-          this.sendSessionUpdate(sessionData.data.instructions);
+          // Instructions are already pre-set on token generation,
+          // but send update safely if available in response
+          const instructions = sessionData.client_secret?.instructions ?? sessionData.instructions;
+          if (instructions) {
+            this.sendSessionUpdate(instructions);
+          }
         } else if (event.type === 'error') {
           console.error('Server error event received:', event);
           this.config.onStatusChange('Error');
@@ -167,9 +171,8 @@ export class RealtimeClient {
     } catch (err: unknown) {
       const error = err as Error;
       console.error(error);
-      this.config.onStatusChange('Error');
       this.logEvent('client', 'error', error.message);
-      this.stop();
+      await this.stop('Error');
     }
   }
 
@@ -188,7 +191,7 @@ export class RealtimeClient {
     this.logEvent('client', 'session.update');
   }
 
-  async stop() {
+  async stop(finalStatus: RealtimeStatus = 'Disconnected') {
     if (this.pc) {
       this.pc.close();
       this.pc = null;
@@ -207,7 +210,7 @@ export class RealtimeClient {
       this.sessionId = null;
     }
 
-    this.config.onStatusChange('Disconnected');
+    this.config.onStatusChange(finalStatus);
     this.config.onAudioStop();
   }
 }

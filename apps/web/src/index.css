@@ -58,6 +58,7 @@ h1 {
   margin-bottom: 0.5rem;
   background: linear-gradient(to right, #60a5fa, #a78bfa);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -169,7 +170,8 @@ p.subtitle {
   background: var(--text-secondary);
 }
 .status-Connecting .status-dot,
-.status-Creating .status-dot {
+.status-Creating .status-dot,
+.status-CreatingSession .status-dot {
   background: #f59e0b;
   animation: pulse 1.5s infinite;
 }

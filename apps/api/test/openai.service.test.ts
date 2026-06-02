@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { buildRoleplayInstructions } from '../src/services/openai.service';
+import { buildRoleplayInstructions } from '../src/services/prompt.service';
 
 describe('OpenAI Service', () => {
   describe('buildRoleplayInstructions', () => {

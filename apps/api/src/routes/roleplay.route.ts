@@ -30,6 +30,10 @@ export const roleplayRoute = new Elysia({ prefix: '/roleplay' })
     async ({ body, set }) => {
       try {
         const result = await endSession(body.sessionId);
+        if (!result) {
+          set.status = 404;
+          return { error: 'Session not found' };
+        }
         return result;
       } catch (error: unknown) {
         set.status = 500;

@@ -1,14 +1,11 @@
 import { env } from '../env';
+import { buildRoleplayInstructions } from './prompt.service';
 
-export function buildRoleplayInstructions(scenario: string, persona: string): string {
-  return `You are participating in a roleplay session.
-Scenario: ${scenario}
-Persona: ${persona}
-
-Please act out your persona strictly based on the scenario. Be natural and conversational.`;
-}
-
-export async function createRealtimeEphemeralToken(scenario: string, persona: string) {
+export async function createRealtimeEphemeralToken(
+  userId: string,
+  scenario: string,
+  persona: string,
+) {
   const instructions = buildRoleplayInstructions(scenario, persona);
 
   const response = await fetch('https://api.openai.com/v1/realtime/client_secrets', {
@@ -16,14 +13,19 @@ export async function createRealtimeEphemeralToken(scenario: string, persona: st
     headers: {
       Authorization: `Bearer ${env.OPENAI_API_KEY}`,
       'Content-Type': 'application/json',
+      'OpenAI-Safety-Identifier': userId,
     },
     body: JSON.stringify({
       session: {
         type: 'realtime',
         model: env.OPENAI_REALTIME_MODEL,
         instructions: instructions,
-        // WebRTC will default to server_vad and default voice if omitted
-      }
+        audio: {
+          output: {
+            voice: env.OPENAI_REALTIME_VOICE,
+          },
+        },
+      },
     }),
   });
 

@@ -1,465 +1,413 @@
-# Issue: Stabilize MVP Voice Roleplay Session Lifecycle and Realtime Contract
+# Issue: Finalisasi Stabilitas MVP dan Dokumentasi Developer
 
-## Summary
+## Ringkasan
 
-Repository saat ini sudah jauh lebih maju dibanding skeleton awal. Struktur sudah menjadi monorepo dengan `apps/api` dan `apps/web`, backend memakai Bun + Elysia, frontend memakai React + Vite, sudah ada schema roleplay, route realtime, CI, lint/typecheck, dan Swagger.
+Perbaikan utama dari issue sebelumnya sudah berhasil dikerjakan:
 
-Namun MVP belum aman dianggap selesai karena ada beberapa bug pada lifecycle session dan kontrak Realtime API. Risiko utamanya: aplikasi bisa terlihat "berhasil" di UI, tetapi session database, token Realtime, safety metadata, dan status error tidak benar-benar valid.
+- `/roleplay/end` sudah return 404 untuk session yang tidak ditemukan.
+- `/realtime/session` sudah memvalidasi `sessionId`, `userId`, dan status session.
+- Backend sudah memakai response token OpenAI secara langsung.
+- `OpenAI-Safety-Identifier` sudah dikirim.
+- `OPENAI_REALTIME_VOICE` sudah dipakai.
+- Test `bun test` sudah lulus.
+- Prettier, lint, typecheck, build, dan Drizzle check lulus jika dijalankan melalui direct CLI workaround.
 
-Issue ini berfokus pada memperbaiki integritas session roleplay, kontrak endpoint `/realtime/session`, konfigurasi OpenAI Realtime, status frontend, dan quality gates lokal.
+Penghapusan `.github/`, `CONTRIBUTING.md`, dan issue lama memang disengaja agar repository lebih bersih. Karena itu, item tersebut bukan bug. Dokumentasi utama sekarang cukup dijaga di `README.md` dan `issue.md`.
 
-## Current State
+Issue ini berfokus pada sisa pekerjaan agar MVP lebih stabil untuk developer lain:
 
-Sudah tersedia:
+- Memperbaiki workflow script Bun yang masih gagal karena wrapper `.bin`.
+- Merapikan konfigurasi Drizzle agar tidak fallback ke database lama.
+- Membuat safety identifier lebih privacy-preserving.
+- Memperbaiki UX ketika status frontend `Error`.
+- Membersihkan artefak root `drizzle/`.
+- Melengkapi dokumentasi dan penjelasan setiap function dalam Bahasa Indonesia.
 
-- Monorepo `apps/api` dan `apps/web`.
-- Backend Elysia dengan route health, roleplay, realtime, Swagger, CORS.
-- Frontend React/Vite dengan halaman roleplay, status badge, log viewer, WebRTC client.
-- Database schema `roleplay_sessions`.
-- CI workflow untuk typecheck, lint, dan format.
-- Drizzle migration/check.
+## Tujuan
 
-Masih bermasalah:
+Setelah issue ini selesai:
 
-- Session dapat ditutup walau `sessionId` tidak ada.
-- Token Realtime tidak divalidasi terhadap session DB.
-- `OpenAI-Safety-Identifier` belum dikirim saat membuat ephemeral token.
-- `OPENAI_REALTIME_VOICE` belum dipakai dalam request OpenAI.
-- Kontrak response token tidak konsisten dengan requirement awal.
-- Error WebRTC bisa langsung tertutup oleh status `Disconnected`.
-- Test gagal kalau env wajib tidak diset.
-- Script tooling normal gagal karena wrapper `.bin` Bun/node_modules bermasalah.
-- Prettier check gagal.
-- Status `Creating Session` tidak terkena style loading.
+1. Programmer baru bisa menjalankan project hanya dengan mengikuti README.
+2. Semua script utama berjalan lewat command normal, bukan workaround.
+3. Semua fungsi penting punya dokumentasi Bahasa Indonesia yang jelas.
+4. Alur backend dan frontend dapat dipahami tanpa harus membaca seluruh kode dari nol.
+5. Tidak ada artefak lama yang membingungkan struktur project.
 
-## Priority Findings
+## Non-Goal
 
-### P0: `/roleplay/end` returns success for missing session
+Jangan kerjakan dulu:
 
-**Problem**
+- Login user.
+- Dashboard admin atau supervisor.
+- Scoring otomatis.
+- Transcript lengkap.
+- Integrasi LMS.
+- Deployment production.
+- CI workflow baru.
 
-Endpoint `/roleplay/end` mengembalikan `200 {"status":"ended"}` walau `sessionId` tidak ditemukan di database. Ini false positive karena UI dan caller akan menganggap session sudah selesai, padahal tidak ada row yang berubah.
+CI sengaja tidak dipakai pada tahap ini. Quality gate tetap dijalankan secara lokal.
 
-**Location**
+## Temuan yang Perlu Diperbaiki
 
-- `apps/api/src/services/roleplay.service.ts`
+### P1: Script normal Bun masih gagal karena wrapper `.bin`
 
-**Expected behavior**
+**Masalah**
 
-- Jika `sessionId` ada, update status menjadi `ended`, isi `endedAt`, dan return `200`.
-- Jika `sessionId` tidak ada, return `404` dengan JSON error yang jelas.
-- Jika session sudah `ended`, tentukan behavior eksplisit:
-  - Disarankan idempotent: return `200` dengan status `ended` dan tidak mengubah `endedAt`, atau
-  - Return `409` jika produk ingin mencegah double-end.
-
-**Implementation notes**
-
-- Cek affected rows dari hasil update Drizzle/MySQL.
-- Route jangan selalu return sukses dari service.
-- Tambahkan unit/integration test untuk `sessionId` tidak ditemukan.
-
----
-
-### P0: `/realtime/session` ignores `userId` and `sessionId`
-
-**Problem**
-
-Route menerima `userId`, `sessionId`, `scenario`, dan `persona`, tetapi service hanya menerima `scenario` dan `persona`. Akibatnya token OpenAI tidak terikat ke session database dan tidak ada validasi bahwa session tersebut benar-benar ada serta masih `started`.
-
-**Location**
-
-- `apps/api/src/routes/realtime.route.ts`
-- `apps/api/src/services/openai.service.ts`
-- `apps/api/src/services/roleplay.service.ts`
-
-**Expected behavior**
-
-- `/realtime/session` wajib memvalidasi:
-  - `sessionId` ada di DB.
-  - `sessionId` milik `userId` yang sama.
-  - Session status masih `started`.
-- Jika invalid, return `404` atau `409` sesuai kasus.
-- Baru setelah validasi, backend membuat ephemeral token OpenAI.
-
-**Implementation notes**
-
-- Tambahkan service/helper misalnya `getStartedSessionForUser(sessionId, userId)`.
-- Hindari mempercayai `scenario` dan `persona` dari request realtime jika data sudah tersimpan di DB. Lebih aman ambil dari record session.
-- Jika tetap menerima override, dokumentasikan secara eksplisit.
-
----
-
-### P0: Missing `OpenAI-Safety-Identifier`
-
-**Problem**
-
-Saat membuat ephemeral token ke OpenAI, backend belum mengirim header `OpenAI-Safety-Identifier`. Header ini seharusnya memakai identifier user, misalnya `userId` atau hash stabil dari `userId`.
-
-**Location**
-
-- `apps/api/src/services/openai.service.ts`
-
-**Reference**
-
-- OpenAI Realtime WebRTC guide: https://developers.openai.com/api/docs/guides/realtime-webrtc
-
-**Expected behavior**
-
-Request ke `https://api.openai.com/v1/realtime/client_secrets` mengirim:
-
-```ts
-headers: {
-  Authorization: `Bearer ${env.OPENAI_API_KEY}`,
-  'Content-Type': 'application/json',
-  'OpenAI-Safety-Identifier': userId,
-}
-```
-
-**Implementation notes**
-
-- Ubah signature `createRealtimeEphemeralToken` agar menerima `userId`.
-- Pertimbangkan hash user id jika identifier internal tidak boleh dikirim apa adanya.
-
----
-
-### P1: `OPENAI_REALTIME_VOICE` is defined but unused
-
-**Problem**
-
-Env `OPENAI_REALTIME_VOICE` sudah ada, tetapi request `client_secrets` tidak mengirim `audio.output.voice`. Perubahan env tidak punya efek.
-
-**Location**
-
-- `apps/api/src/env.ts`
-- `apps/api/src/services/openai.service.ts`
-
-**Expected behavior**
-
-Request OpenAI memakai voice dari env:
-
-```ts
-body: JSON.stringify({
-  session: {
-    type: 'realtime',
-    model: env.OPENAI_REALTIME_MODEL,
-    instructions,
-    audio: {
-      output: {
-        voice: env.OPENAI_REALTIME_VOICE,
-      },
-    },
-  },
-})
-```
-
----
-
-### P1: Realtime token API contract is inconsistent
-
-**Problem**
-
-Requirement awal meminta backend mengembalikan response asli OpenAI agar frontend bisa membaca `data.value`. Saat ini backend membungkus response menjadi:
-
-```json
-{
-  "status": "success",
-  "data": { "...": "..." }
-}
-```
-
-Frontend kemudian memakai workaround:
-
-```ts
-sessionData.data?.client_secret?.value || sessionData.data?.value
-```
-
-Kontrak ini membingungkan dan membuat frontend bergantung pada beberapa bentuk response.
-
-**Location**
-
-- `apps/api/src/routes/realtime.route.ts`
-- `apps/web/src/lib/realtime.ts`
-
-**Expected behavior**
-
-Pilih salah satu kontrak dan konsisten.
-
-Rekomendasi untuk mengikuti requirement awal:
-
-- Backend mengembalikan response asli dari OpenAI.
-- Frontend membaca:
-
-```ts
-const ephemeralKey = sessionData.client_secret?.value ?? sessionData.value;
-```
-
-Jika tetap ingin envelope internal, dokumentasikan di README dan update acceptance criteria.
-
----
-
-### P1: WebRTC error status is overwritten by `Disconnected`
-
-**Problem**
-
-Pada catch block, frontend melakukan:
-
-1. `onStatusChange('Error')`
-2. `stop()`
-3. `stop()` melakukan `onStatusChange('Disconnected')`
-
-Akibatnya user kemungkinan hanya melihat `Disconnected`, bukan error sebenarnya.
-
-**Location**
-
-- `apps/web/src/lib/realtime.ts`
-
-**Expected behavior**
-
-- Jika start/connect gagal, status akhir tetap `Error`.
-- Cleanup resource tetap dilakukan tanpa mengganti status menjadi `Disconnected`.
-- Event log tetap menyimpan pesan error.
-
-**Implementation notes**
-
-- Tambahkan parameter pada `stop`, misalnya `stop({ finalStatus: 'Disconnected' })`.
-- Atau pisahkan `cleanup()` dari `stop()`.
-
----
-
-### P1: Tests fail without required env
-
-**Problem**
-
-`bun test` gagal karena test `openai.service.test.ts` mengimpor `openai.service.ts`, dan file itu langsung mengimpor `env` yang mem-parse env wajib (`OPENAI_API_KEY`, `DATABASE_URL`). Test pure function menjadi tergantung environment runtime.
-
-**Location**
-
-- `apps/api/test/openai.service.test.ts`
-- `apps/api/src/services/openai.service.ts`
-- `apps/api/src/env.ts`
-
-**Expected behavior**
-
-- Unit test pure function bisa jalan tanpa env.
-- Service yang membutuhkan env tetap divalidasi saat runtime backend.
-
-**Implementation options**
-
-- Pisahkan `buildRoleplayInstructions` ke file pure, misalnya `prompt.service.ts`.
-- Atau gunakan test setup untuk set dummy env sebelum import.
-- Tambahkan script `test` di `apps/api/package.json` dan root jika ingin masuk CI.
-
----
-
-### P2: Tooling script wrappers are unhealthy locally
-
-**Problem**
-
-Command normal berikut gagal karena Bun melaporkan wrapper `.bin`/node_modules corrupt:
-
-- `bun run typecheck`
-- `bun run lint`
-- `bun run format:check`
-- frontend build via script
-
-Percobaan `bun install --frozen-lockfile --force` gagal di postinstall `esbuild` dengan `Operation not permitted`.
-
-**Observed workaround**
-
-Direct CLI dari cache `node_modules/.bun` berhasil untuk:
-
-- Typecheck backend/frontend
-- Lint backend/frontend
-- Vite build
-- Drizzle check
-
-**Expected behavior**
-
-Script normal harus bisa berjalan tanpa workaround.
-
-**Implementation notes**
-
-- Bersihkan `node_modules` secara aman lalu reinstall.
-- Pastikan tidak ada permission/antivirus lock pada postinstall `esbuild`.
-- Jalankan ulang:
+Command berikut masih gagal pada environment lokal:
 
 ```bash
-bun install --frozen-lockfile
+bun run typecheck
+bun run lint
+bun run format:check
+bun --filter @roleplayai/web build
+bun --filter @roleplayai/api db:generate
+```
+
+Error yang muncul:
+
+```txt
+Bun failed to remap this bin to its proper location within node_modules
+```
+
+Direct CLI workaround berhasil, jadi masalahnya kemungkinan ada pada `node_modules/.bin` atau file lock di Windows, bukan pada source code.
+
+**Expected behavior**
+
+Command normal harus berjalan tanpa workaround:
+
+```bash
+bun run test
+bun run typecheck
+bun run lint
+bun run format:check
+bun --filter @roleplayai/web build
+bun --filter @roleplayai/api db:push
+```
+
+**Instruksi implementasi**
+
+1. Bersihkan dependency lokal dengan aman.
+2. Install ulang dependency.
+3. Pastikan tidak ada file lock dari terminal/editor.
+4. Verifikasi semua script normal berjalan.
+5. Dokumentasikan solusi troubleshooting di README.
+
+---
+
+### P1: Dokumentasi function belum lengkap
+
+**Masalah**
+
+Programmer baru masih perlu membaca banyak file untuk memahami fungsi utama. Dokumentasi harus dibuat dalam Bahasa Indonesia agar mudah dipahami oleh tim lokal.
+
+**Expected behavior**
+
+Setiap function, class method, route handler, hook, dan component utama memiliki dokumentasi singkat dalam Bahasa Indonesia.
+
+**Standar dokumentasi**
+
+Gunakan JSDoc atau komentar singkat di atas function. Dokumentasi harus menjelaskan:
+
+- Tujuan function.
+- Parameter yang diterima.
+- Return value.
+- Side effect, jika ada.
+- Error atau kondisi gagal, jika relevan.
+
+Contoh:
+
+```ts
+/**
+ * Membuat session roleplay baru di database.
+ *
+ * @param userId - ID user yang memulai roleplay.
+ * @param scenario - Skenario percakapan yang akan dipakai AI.
+ * @param persona - Persona yang harus dimainkan AI.
+ * @returns Object berisi sessionId dan status awal session.
+ */
+export async function createSession(userId: string, scenario: string, persona: string) {
+  // ...
+}
+```
+
+**File yang wajib didokumentasikan**
+
+Backend:
+
+- `apps/api/src/index.ts`
+- `apps/api/src/env.ts`
+- `apps/api/src/db/index.ts`
+- `apps/api/src/db/schema.ts`
+- `apps/api/src/routes/health.route.ts`
+- `apps/api/src/routes/roleplay.route.ts`
+- `apps/api/src/routes/realtime.route.ts`
+- `apps/api/src/services/roleplay.service.ts`
+- `apps/api/src/services/prompt.service.ts`
+- `apps/api/src/services/openai.service.ts`
+
+Frontend:
+
+- `apps/web/src/App.tsx`
+- `apps/web/src/main.tsx`
+- `apps/web/src/pages/RoleplayPage.tsx`
+- `apps/web/src/hooks/useRealtime.ts`
+- `apps/web/src/lib/config.ts`
+- `apps/web/src/lib/realtime.ts`
+- `apps/web/src/components/StatusBadge.tsx`
+- `apps/web/src/components/VoiceIndicator.tsx`
+- `apps/web/src/components/LogViewer.tsx`
+
+Test:
+
+- `apps/api/test/health.route.test.ts`
+- `apps/api/test/openai.service.test.ts`
+- `apps/api/test/roleplay.route.test.ts`
+
+**Catatan**
+
+Komentar tidak perlu menjelaskan hal yang terlalu jelas. Fokus pada alur bisnis, side effect, kontrak API, dan alasan teknis yang penting.
+
+---
+
+### P2: Drizzle config masih fallback ke database lama
+
+**Masalah**
+
+`apps/api/drizzle.config.ts` masih memiliki fallback:
+
+```ts
+mysql://root:password@localhost:3306/roleplay_db
+```
+
+Padahal database lokal yang dipakai project adalah:
+
+```txt
+ai_roleplay
+```
+
+**Expected behavior**
+
+Drizzle config harus konsisten dengan `.env.example` dan `docker-compose.yml`.
+
+**Instruksi implementasi**
+
+Pilih salah satu:
+
+1. Hilangkan fallback dan wajibkan `DATABASE_URL`.
+2. Atau ubah fallback menjadi:
+
+```txt
+mysql://root:password@localhost:3306/ai_roleplay
+```
+
+Rekomendasi senior:
+
+- Hilangkan fallback untuk menghindari migration ke database yang salah.
+- Jika env tidak ada, tampilkan error yang jelas.
+
+---
+
+### P2: `OpenAI-Safety-Identifier` masih memakai raw `userId`
+
+**Masalah**
+
+Header `OpenAI-Safety-Identifier` sudah dikirim, tetapi masih memakai `userId` apa adanya.
+
+**Expected behavior**
+
+Gunakan identifier yang stabil dan privacy-preserving, misalnya hash dari user ID internal.
+
+**Instruksi implementasi**
+
+1. Tambahkan helper kecil, misalnya `buildSafetyIdentifier(userId)`.
+2. Gunakan hashing deterministik.
+3. Jangan kirim email, nama, atau identifier sensitif mentah.
+4. Tambahkan unit test untuk memastikan output stabil untuk input yang sama.
+
+Contoh pendekatan:
+
+```ts
+const encoder = new TextEncoder();
+const digest = await crypto.subtle.digest('SHA-256', encoder.encode(userId));
+```
+
+Jika memakai Bun/Node crypto, gunakan API yang paling cocok dengan runtime project.
+
+---
+
+### P2: Form frontend terkunci saat status `Error`
+
+**Masalah**
+
+Pada `RoleplayPage`, input disabled ketika status bukan `Idle` atau `Disconnected`. Jika koneksi gagal dan status menjadi `Error`, user tidak bisa memperbaiki input tanpa reload page.
+
+**Expected behavior**
+
+Saat status `Error`, user boleh mengedit input dan mencoba `Start Roleplay` lagi.
+
+**Instruksi implementasi**
+
+1. Buat helper status, misalnya:
+
+```ts
+const canEditForm = status === 'Idle' || status === 'Disconnected' || status === 'Error';
+const canStart = status === 'Idle' || status === 'Disconnected' || status === 'Error';
+```
+
+2. Gunakan helper tersebut untuk disabled state form dan tombol.
+3. Pastikan event log error tetap terlihat sampai user start ulang.
+
+---
+
+### P3: Root `drizzle/` untracked adalah artefak lama
+
+**Masalah**
+
+Ada folder root:
+
+```txt
+drizzle/
+```
+
+Folder ini hanya berisi journal kosong dan tidak dipakai oleh monorepo saat ini. Migration resmi ada di:
+
+```txt
+apps/api/drizzle/
+```
+
+**Expected behavior**
+
+Root project tidak memiliki folder migration kosong yang membingungkan.
+
+**Instruksi implementasi**
+
+1. Hapus root `drizzle/` jika memang tidak dipakai.
+2. Pastikan `apps/api/drizzle/` tetap ada.
+3. Jalankan Drizzle check setelah pembersihan.
+
+---
+
+## Instruksi Dokumentasi Bahasa Indonesia
+
+Semua dokumentasi baru harus menggunakan Bahasa Indonesia.
+
+### Wajib dijelaskan pada setiap function
+
+Untuk setiap function atau method, jelaskan:
+
+1. Fungsi ini dipakai untuk apa.
+2. Kapan fungsi ini dipanggil.
+3. Parameter penting dan artinya.
+4. Return value.
+5. Side effect, misalnya:
+   - Menulis database.
+   - Membuka microphone.
+   - Membuat koneksi WebRTC.
+   - Memanggil OpenAI.
+   - Mengubah status UI.
+6. Error atau kondisi gagal yang perlu diketahui.
+
+### Bentuk dokumentasi yang disarankan
+
+Gunakan JSDoc untuk function/service/hook/class method:
+
+```ts
+/**
+ * Mengambil session roleplay berdasarkan ID.
+ *
+ * Dipakai oleh route realtime untuk memastikan token OpenAI hanya dibuat
+ * untuk session yang valid.
+ *
+ * @param sessionId - ID session roleplay.
+ * @returns Data session jika ditemukan, atau null jika tidak ada.
+ */
+export async function getSession(sessionId: string) {
+  // ...
+}
+```
+
+Gunakan komentar singkat untuk blok kompleks:
+
+```ts
+// Token ini hanya berlaku sementara dan aman dikirim ke browser.
+const data = await createRealtimeEphemeralToken(...);
+```
+
+### Hindari dokumentasi seperti ini
+
+Jangan menulis komentar yang hanya mengulang kode:
+
+```ts
+// Set status menjadi ended
+status = 'ended';
+```
+
+Komentar harus memberi konteks, bukan menerjemahkan syntax.
+
+## Acceptance Criteria
+
+### Quality gate lokal
+
+Semua command berikut wajib lulus tanpa workaround direct CLI:
+
+```bash
+bun run test
+bun run typecheck
+bun run lint
+bun run format:check
+bun --filter @roleplayai/web build
+bun --filter @roleplayai/api db:push
+```
+
+### Backend
+
+- `/health` return 200.
+- `/roleplay/start` membuat session `started`.
+- `/roleplay/end` return 200 untuk session valid.
+- `/roleplay/end` return 404 untuk session tidak ditemukan.
+- `/realtime/session` return 404 untuk user mismatch atau session tidak ada.
+- `/realtime/session` return 409 untuk session yang sudah ended.
+- `/realtime/session` hanya memakai scenario dan persona dari database.
+- Request OpenAI memakai model, voice, instructions, dan safety identifier.
+- Safety identifier tidak memakai data sensitif mentah.
+
+### Frontend
+
+- User bisa start roleplay dari status `Idle`, `Disconnected`, atau `Error`.
+- User bisa edit form setelah status `Error`.
+- Error status tidak langsung tertimpa `Disconnected`.
+- Stop menutup peer connection dan microphone track.
+- Stop memanggil `/roleplay/end`.
+
+### Dokumentasi
+
+- README tidak merujuk file yang sudah dihapus.
+- README menjelaskan setup, env, database, script, API contract, alur backend, alur frontend, manual test, dan troubleshooting.
+- Setiap function utama memiliki dokumentasi Bahasa Indonesia.
+- Dokumentasi menjelaskan side effect dan error path untuk fungsi yang berisiko.
+
+### Repository hygiene
+
+- Tidak ada root `drizzle/` kosong.
+- Tidak ada `.env` yang ter-track.
+- Working tree hanya berisi perubahan yang memang akan dikirim.
+
+## Manual Verification Checklist
+
+Jalankan:
+
+```bash
+bun run test
 bun run typecheck
 bun run lint
 bun run format:check
 bun --filter @roleplayai/web build
 ```
 
----
-
-### P2: Prettier check fails
-
-**Problem**
-
-Prettier check menemukan style issues.
-
-**Files**
-
-- `apps/api/src/services/openai.service.ts`
-- `apps/api/test/health.route.test.ts`
-- `apps/web/index.html`
-
-**Expected behavior**
-
-`bun run format:check` harus lulus.
-
-**Implementation notes**
-
-Run:
-
-```bash
-bun run format
-```
-
-Atau format file terkait saja.
-
----
-
-### P2: `Creating Session` status badge does not use loading style
-
-**Problem**
-
-Komponen membuat class:
-
-```tsx
-status-CreatingSession
-```
-
-CSS mencari:
-
-```css
-.status-Creating .status-dot
-```
-
-Akibatnya status `Creating Session` tidak terkena style loading/pulse.
-
-**Location**
-
-- `apps/web/src/components/StatusBadge.tsx`
-- `apps/web/src/index.css`
-
-**Expected behavior**
-
-Status `Creating Session` dan `Connecting` sama-sama menampilkan indikator loading.
-
-**Implementation options**
-
-- Normalisasi class name dengan replace semua whitespace:
-
-```ts
-status.replace(/\s+/g, '')
-```
-
-Lalu CSS pakai `.status-CreatingSession`.
-
-- Atau mapping eksplisit status ke class.
-
----
-
-## Acceptance Criteria
-
-Backend:
-
-- `GET /health` return `200` dengan `{ "status": "ok", "service": "ai-roleplay-api" }`.
-- `POST /roleplay/start` membuat row `roleplay_sessions` dengan status `started`.
-- `POST /roleplay/end`:
-  - Return `200` untuk session valid.
-  - Return `404` untuk `sessionId` yang tidak ada.
-  - Tidak melaporkan sukses palsu.
-- `POST /realtime/session`:
-  - Memvalidasi `userId` dan `sessionId` terhadap DB.
-  - Menolak session yang tidak ada atau tidak `started`.
-  - Mengirim `OpenAI-Safety-Identifier`.
-  - Menggunakan `OPENAI_REALTIME_MODEL`.
-  - Menggunakan `OPENAI_REALTIME_VOICE`.
-  - Mengembalikan kontrak token yang konsisten dan terdokumentasi.
-- API key OpenAI tidak pernah dikirim ke frontend.
-
-Frontend:
-
-- Start roleplay tetap membuat session DB sebelum membuat Realtime token.
-- Jika token/WebRTC gagal, status akhir tetap `Error`.
-- Stop roleplay menutup peer connection, data channel, dan microphone tracks.
-- Stop roleplay memanggil `/roleplay/end`.
-- `Creating Session` menampilkan loading state dengan benar.
-- Frontend membaca token sesuai kontrak backend final.
-
-Testing/tooling:
-
-- `bun test` lulus tanpa perlu env production.
-- `bun run typecheck` lulus.
-- `bun run lint` lulus.
-- `bun run format:check` lulus.
-- `bun --filter @roleplayai/web build` lulus.
-- `bun --filter @roleplayai/api db:push` atau Drizzle check lulus.
-
-## Verification Already Performed
-
-Hasil audit sebelumnya:
-
-- `/health`: lulus, HTTP 200.
-- `/roleplay/start`: lulus, membuat session DB.
-- `/roleplay/end`: lulus untuk session valid.
-- `/roleplay/end`: salah untuk session tidak ada karena tetap return 200.
-- `/realtime/session`: berhasil membuat ephemeral token, token sudah direduksi saat audit.
-- Typecheck backend/frontend: lulus via direct CLI workaround.
-- Lint backend/frontend: lulus via direct CLI workaround.
-- Vite build: lulus via direct CLI workaround.
-- Drizzle check: lulus.
-- Docker CLI tidak tersedia di PATH pada environment audit, tetapi MySQL lokal tetap bisa diakses.
-
-## Suggested Implementation Plan
-
-1. Rapikan state repo
-   - Review perubahan lokal yang sudah ada.
-   - Hapus atau pindahkan folder root `drizzle/` untracked jika itu artefak lama.
-   - Jalankan Prettier untuk file yang gagal format.
-
-2. Perbaiki backend session lifecycle
-   - Tambahkan helper untuk mencari session by `sessionId` dan `userId`.
-   - Update `/roleplay/end` agar cek affected rows.
-   - Tambahkan response `404`/`409` sesuai kasus.
-
-3. Perbaiki Realtime token flow
-   - Ubah `createRealtimeEphemeralToken` agar menerima `userId` dan session record.
-   - Ambil `scenario` dan `persona` dari DB setelah validasi session.
-   - Kirim `OpenAI-Safety-Identifier`.
-   - Pakai `OPENAI_REALTIME_VOICE`.
-   - Putuskan dan dokumentasikan kontrak response token.
-
-4. Perbaiki frontend lifecycle
-   - Sesuaikan parsing token dengan kontrak backend final.
-   - Pisahkan cleanup dari status transition agar error tidak tertimpa.
-   - Tutup data channel secara eksplisit saat stop.
-   - Perbaiki class status badge untuk `Creating Session`.
-
-5. Perbaiki test dan tooling
-   - Pisahkan pure prompt builder dari env-bound OpenAI service, atau tambah test setup env.
-   - Tambahkan script `test`.
-   - Perbaiki instalasi `node_modules`/Bun wrapper.
-   - Jalankan semua quality gates.
-
-## Manual Test Checklist
-
-### Backend
+Smoke test backend:
 
 ```bash
 curl http://localhost:3001/health
-```
-
-Expected:
-
-```json
-{
-  "status": "ok",
-  "service": "ai-roleplay-api"
-}
 ```
 
 ```bash
@@ -472,74 +420,32 @@ curl -X POST http://localhost:3001/roleplay/start \
   }'
 ```
 
-Expected:
-
-```json
-{
-  "sessionId": "<uuid>",
-  "status": "started"
-}
-```
-
 ```bash
 curl -X POST http://localhost:3001/roleplay/end \
   -H "Content-Type: application/json" \
-  -d '{ "sessionId": "00000000-0000-4000-8000-000000000000" }'
-```
-
-Expected:
-
-```json
-{
-  "error": "Session not found"
-}
-```
-
-HTTP status should be `404`.
-
-### Realtime
-
-```bash
-curl -X POST http://localhost:3001/realtime/session \
-  -H "Content-Type: application/json" \
   -d '{
-    "userId": "demo-fa-001",
-    "sessionId": "<uuid-from-start>",
-    "scenario": "Opening conversation dengan calon nasabah",
-    "persona": "Nasabah sibuk dan agak ragu"
+    "sessionId": "uuid-from-start"
   }'
 ```
 
-Expected:
+Frontend voice test:
 
-- Response contains an ephemeral token according to the final API contract.
-- Backend request to OpenAI includes `OpenAI-Safety-Identifier`.
-- Backend request to OpenAI includes configured voice.
-
-### Frontend
-
-1. Start backend and frontend.
-2. Open frontend.
-3. Fill user ID, scenario, and persona.
-4. Click `Start Roleplay`.
-5. Browser asks for microphone permission.
-6. Status moves through `Creating Session`, `Connecting`, and `Connected`.
-7. Speak into microphone.
-8. AI answers with voice as the configured persona.
-9. Click `Stop`.
-10. Microphone stops.
-11. Peer connection and data channel close.
-12. Session status in DB becomes `ended`.
-13. If OpenAI/WebRTC fails, UI remains in `Error` and logs the failure.
+1. Jalankan backend.
+2. Jalankan frontend.
+3. Buka `http://localhost:5173`.
+4. Klik `Start Roleplay`.
+5. Izinkan microphone.
+6. Pastikan status menjadi `Connected`.
+7. Bicara dengan Bahasa Indonesia.
+8. Pastikan AI menjawab dengan suara.
+9. Klik `Stop`.
+10. Pastikan microphone berhenti dan session menjadi `ended`.
 
 ## Definition of Done
 
-- No false success for missing sessions.
-- Realtime token is only created for a valid started session.
-- OpenAI client secret request includes safety identifier and configured voice.
-- API token response contract is consistent between backend, frontend, README, and tests.
-- Frontend preserves `Error` state on connection failure.
-- Tests run without production env secrets.
-- Formatting, lint, typecheck, build, and Drizzle checks pass through normal package scripts.
-- Working tree is clean except intended committed changes.
-
+- Semua temuan P1 dan P2 selesai.
+- P3 dibersihkan jika memang artefak lama.
+- README terbaru sudah akurat.
+- Dokumentasi function berbahasa Indonesia sudah ditambahkan.
+- Semua quality gate lokal lulus tanpa workaround.
+- Manual voice test berhasil.
