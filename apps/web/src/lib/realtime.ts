@@ -48,6 +48,7 @@ export class RealtimeClient {
 
   async start() {
     try {
+      console.log('RealtimeClient starting (GA v2)...');
       this.config.onStatusChange('Creating Session');
 
       // 1. Start Session in DB
@@ -79,7 +80,8 @@ export class RealtimeClient {
 
       if (!sessionRes.ok) throw new Error('Failed to get realtime token');
       const sessionData = await sessionRes.json();
-      const ephemeralKey = sessionData.data.client_secret.value;
+      const ephemeralKey = sessionData.data?.client_secret?.value || sessionData.data?.value;
+      if (!ephemeralKey) throw new Error('Ephemeral token is missing from response');
 
       // 3. Setup WebRTC
       this.config.onStatusChange('Connecting');
@@ -95,8 +97,14 @@ export class RealtimeClient {
         }
       };
 
-      // Get Microphone
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Get Microphone with advanced noise and echo cancellation
+      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       this.pc.addTrack(this.mediaStream.getTracks()[0]);
 
       // Setup Data Channel
@@ -114,6 +122,7 @@ export class RealtimeClient {
           // Send session.update to setup instructions and VAD
           this.sendSessionUpdate(sessionData.data.instructions);
         } else if (event.type === 'error') {
+          console.error('Server error event received:', event);
           this.config.onStatusChange('Error');
         } else if (event.type === 'input_audio_buffer.speech_started') {
           this.config.onAudioStart();
@@ -131,9 +140,9 @@ export class RealtimeClient {
       const offer = await this.pc.createOffer();
       await this.pc.setLocalDescription(offer);
 
-      const baseUrl = 'https://api.openai.com/v1/realtime';
-      const model = 'gpt-realtime-2';
-      const sdpResponse = await fetch(`${baseUrl}?model=${model}`, {
+      const baseUrl = 'https://api.openai.com/v1/realtime/calls';
+      console.log('Sending SDP offer to:', baseUrl);
+      const sdpResponse = await fetch(baseUrl, {
         method: 'POST',
         body: offer.sdp,
         headers: {
@@ -142,9 +151,17 @@ export class RealtimeClient {
         },
       });
 
+      const sdpText = await sdpResponse.text();
+      console.log('SDP Response Status:', sdpResponse.status);
+      console.log('SDP Response Text:', sdpText);
+
+      if (!sdpResponse.ok) {
+        throw new Error(`SDP exchange failed with status ${sdpResponse.status}: ${sdpText}`);
+      }
+
       const answer: RTCSessionDescriptionInit = {
         type: 'answer',
-        sdp: await sdpResponse.text(),
+        sdp: sdpText,
       };
       await this.pc.setRemoteDescription(answer);
     } catch (err: unknown) {
@@ -163,19 +180,7 @@ export class RealtimeClient {
       type: 'session.update',
       session: {
         type: 'realtime',
-        model: 'gpt-realtime-2',
         instructions: instructions,
-        output_modalities: ['audio'],
-        audio: {
-          input: {
-            format: { type: 'audio/pcm', rate: 24000 },
-            turn_detection: { type: 'server_vad' },
-          },
-          output: {
-            format: { type: 'audio/pcm' },
-            voice: 'marin',
-          },
-        },
       },
     };
 

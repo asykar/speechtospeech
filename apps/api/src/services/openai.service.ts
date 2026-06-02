@@ -11,19 +11,19 @@ Please act out your persona strictly based on the scenario. Be natural and conve
 export async function createRealtimeEphemeralToken(scenario: string, persona: string) {
   const instructions = buildRoleplayInstructions(scenario, persona);
 
-  const response = await fetch('https://api.openai.com/v1/realtime/sessions', {
+  const response = await fetch('https://api.openai.com/v1/realtime/client_secrets', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${env.OPENAI_API_KEY}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: env.OPENAI_REALTIME_MODEL,
-      voice: env.OPENAI_REALTIME_VOICE,
-      instructions: instructions,
-      turn_detection: {
-        type: 'server_vad',
-      },
+      session: {
+        type: 'realtime',
+        model: env.OPENAI_REALTIME_MODEL,
+        instructions: instructions,
+        // WebRTC will default to server_vad and default voice if omitted
+      }
     }),
   });
 

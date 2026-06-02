@@ -8,10 +8,10 @@ import { LogViewer } from '../components/LogViewer';
 export default function RoleplayPage() {
   const [userId, setUserId] = useState(() => `user-${Math.floor(Math.random() * 10000)}`);
   const [scenario, setScenario] = useState(
-    'You are a customer service representative at a bank. I am calling to report a lost credit card.',
+    'Anda (AI) adalah calon customer yang tertarik untuk berinvestasi dan merencanakan keuangan masa depan (seperti dana pensiun). Saya (User) adalah Financial Advisor Anda. Seluruh percakapan wajib menggunakan Bahasa Indonesia yang fasih dan alami.',
   );
   const [persona, setPersona] = useState(
-    'Polite, helpful, but requires strict identity verification before proceeding.',
+    'Calon customer yang sopan, ramah, agak skeptis tentang risiko investasi, namun sangat ingin belajar. Selalu menjawab dan menanggapi dalam Bahasa Indonesia yang natural.',
   );
 
   const { status, events, isVoiceActive, start, stop } = useRealtime({
