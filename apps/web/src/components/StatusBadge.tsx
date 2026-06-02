@@ -1,4 +1,4 @@
-import { RealtimeStatus } from '../lib/realtime';
+import { type RealtimeStatus } from '../lib/realtime';
 
 interface StatusBadgeProps {
   status: RealtimeStatus;
