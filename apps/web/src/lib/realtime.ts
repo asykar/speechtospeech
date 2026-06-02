@@ -1,5 +1,11 @@
-export type RealtimeStatus = 'Idle' | 'Creating Session' | 'Connecting' | 'Connected' | 'Error' | 'Disconnected';
-
+export type RealtimeStatus =
+  | 'Idle'
+  | 'Creating Session'
+  | 'Connecting'
+  | 'Connected'
+  | 'Error'
+  | 'Disconnected';
+import { config as appConfig } from './config';
 export type RealtimeEvent = {
   time: string;
   source: 'client' | 'server';
@@ -34,7 +40,7 @@ export class RealtimeClient {
       time: new Date().toLocaleTimeString(),
       source,
       type,
-      data
+      data,
     });
   }
 
@@ -43,30 +49,30 @@ export class RealtimeClient {
       this.config.onStatusChange('Creating Session');
 
       // 1. Start Session in DB
-      const startRes = await fetch('http://localhost:3001/roleplay/start', {
+      const startRes = await fetch(`${appConfig.API_BASE_URL}/roleplay/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: this.config.userId,
           scenario: this.config.scenario,
-          persona: this.config.persona
-        })
+          persona: this.config.persona,
+        }),
       });
-      
+
       if (!startRes.ok) throw new Error('Failed to start roleplay session');
       const startData = await startRes.json();
       this.sessionId = startData.sessionId;
 
       // 2. Get Ephemeral Token
-      const sessionRes = await fetch('http://localhost:3001/realtime/session', {
+      const sessionRes = await fetch(`${appConfig.API_BASE_URL}/realtime/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: this.config.userId,
           sessionId: this.sessionId,
           scenario: this.config.scenario,
-          persona: this.config.persona
-        })
+          persona: this.config.persona,
+        }),
       });
 
       if (!sessionRes.ok) throw new Error('Failed to get realtime token');
@@ -75,13 +81,13 @@ export class RealtimeClient {
 
       // 3. Setup WebRTC
       this.config.onStatusChange('Connecting');
-      
+
       this.pc = new RTCPeerConnection();
-      
+
       // Setup Audio Element
       this.audioElement = document.createElement('audio');
       this.audioElement.autoplay = true;
-      this.pc.ontrack = e => {
+      this.pc.ontrack = (e) => {
         if (this.audioElement) {
           this.audioElement.srcObject = e.streams[0];
         }
@@ -100,19 +106,22 @@ export class RealtimeClient {
       this.dc.addEventListener('message', (e) => {
         const event = JSON.parse(e.data);
         this.logEvent('server', event.type);
-        
+
         if (event.type === 'session.created') {
-           this.config.onStatusChange('Connected');
-           // Send session.update to setup instructions and VAD
-           this.sendSessionUpdate(sessionData.data.instructions);
+          this.config.onStatusChange('Connected');
+          // Send session.update to setup instructions and VAD
+          this.sendSessionUpdate(sessionData.data.instructions);
         } else if (event.type === 'error') {
-           this.config.onStatusChange('Error');
+          this.config.onStatusChange('Error');
         } else if (event.type === 'input_audio_buffer.speech_started') {
-           this.config.onAudioStart();
-        } else if (event.type === 'input_audio_buffer.speech_stopped' || event.type === 'response.done') {
-           this.config.onAudioStop();
+          this.config.onAudioStart();
+        } else if (
+          event.type === 'input_audio_buffer.speech_stopped' ||
+          event.type === 'response.done'
+        ) {
+          this.config.onAudioStop();
         } else if (event.type === 'response.audio.delta') {
-           this.config.onAudioStart(); // Ensure animation plays when AI speaks
+          this.config.onAudioStart(); // Ensure animation plays when AI speaks
         }
       });
 
@@ -127,16 +136,15 @@ export class RealtimeClient {
         body: offer.sdp,
         headers: {
           Authorization: `Bearer ${ephemeralKey}`,
-          'Content-Type': 'application/sdp'
-        }
+          'Content-Type': 'application/sdp',
+        },
       });
 
       const answer: RTCSessionDescriptionInit = {
         type: 'answer',
-        sdp: await sdpResponse.text()
+        sdp: await sdpResponse.text(),
       };
       await this.pc.setRemoteDescription(answer);
-
     } catch (err: any) {
       console.error(err);
       this.config.onStatusChange('Error');
@@ -147,26 +155,26 @@ export class RealtimeClient {
 
   private sendSessionUpdate(instructions?: string) {
     if (!this.dc || this.dc.readyState !== 'open') return;
-    
+
     const event = {
-      type: "session.update",
+      type: 'session.update',
       session: {
-        type: "realtime",
-        model: "gpt-realtime-2",
-        output_modalities: ["audio"],
+        type: 'realtime',
+        model: 'gpt-realtime-2',
+        output_modalities: ['audio'],
         audio: {
           input: {
-            format: { type: "audio/pcm", rate: 24000 },
-            turn_detection: { type: "server_vad" }
+            format: { type: 'audio/pcm', rate: 24000 },
+            turn_detection: { type: 'server_vad' },
           },
           output: {
-            format: { type: "audio/pcm" },
-            voice: "marin"
-          }
+            format: { type: 'audio/pcm' },
+            voice: 'marin',
+          },
         },
-      }
+      },
     };
-    
+
     this.dc.send(JSON.stringify(event));
     this.logEvent('client', 'session.update');
   }
@@ -177,19 +185,19 @@ export class RealtimeClient {
       this.pc = null;
     }
     if (this.mediaStream) {
-      this.mediaStream.getTracks().forEach(track => track.stop());
+      this.mediaStream.getTracks().forEach((track) => track.stop());
       this.mediaStream = null;
     }
-    
+
     if (this.sessionId) {
-      fetch('http://localhost:3001/roleplay/end', {
+      fetch(`${appConfig.API_BASE_URL}/roleplay/end`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: this.sessionId })
+        body: JSON.stringify({ sessionId: this.sessionId }),
       }).catch(console.error);
       this.sessionId = null;
     }
-    
+
     this.config.onStatusChange('Disconnected');
     this.config.onAudioStop();
   }

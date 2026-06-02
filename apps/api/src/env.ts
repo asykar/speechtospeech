@@ -1,15 +1,12 @@
-export const env = {
-  PORT: process.env.PORT || 3001,
-  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-  OPENAI_REALTIME_MODEL: process.env.OPENAI_REALTIME_MODEL || "gpt-realtime-2",
-  OPENAI_REALTIME_VOICE: process.env.OPENAI_REALTIME_VOICE || "marin",
-  DATABASE_URL: process.env.DATABASE_URL,
-  FRONTEND_ORIGIN: process.env.FRONTEND_ORIGIN || "http://localhost:5173",
-};
+import { z } from 'zod';
 
-if (!env.OPENAI_API_KEY) {
-  console.warn("⚠️ OPENAI_API_KEY is not set in the environment variables!");
-}
-if (!env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is not set in the environment variables!");
-}
+const envSchema = z.object({
+  PORT: z.coerce.number().default(3001),
+  OPENAI_API_KEY: z.string().min(1, 'OPENAI_API_KEY is required'),
+  OPENAI_REALTIME_MODEL: z.string().default('gpt-realtime-2'),
+  OPENAI_REALTIME_VOICE: z.string().default('marin'),
+  DATABASE_URL: z.string().url('DATABASE_URL must be a valid URL'),
+  FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
+});
+
+export const env = envSchema.parse(process.env);

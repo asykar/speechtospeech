@@ -1,29 +1,16 @@
-import { Elysia, t } from "elysia";
-import { db } from "../db";
-import { roleplaySessions } from "../db/schema";
-import { eq } from "drizzle-orm";
+import { Elysia, t } from 'elysia';
+import { createSession, endSession } from '../services/roleplay.service';
 
-export const roleplayRoute = new Elysia({ prefix: "/roleplay" })
+export const roleplayRoute = new Elysia({ prefix: '/roleplay' })
   .post(
-    "/start",
+    '/start',
     async ({ body, set }) => {
       try {
-        const sessionId = crypto.randomUUID();
-        await db.insert(roleplaySessions).values({
-          id: sessionId,
-          userId: body.userId,
-          scenario: body.scenario,
-          persona: body.persona,
-          status: "started",
-        });
-
-        return {
-          sessionId,
-          status: "started",
-        };
+        const result = await createSession(body.userId, body.scenario, body.persona);
+        return result;
       } catch (error: any) {
         set.status = 500;
-        return { error: "Failed to start session", details: error.message };
+        return { error: 'Failed to start session', details: error.message };
       }
     },
     {
@@ -32,29 +19,22 @@ export const roleplayRoute = new Elysia({ prefix: "/roleplay" })
         scenario: t.String(),
         persona: t.String(),
       }),
-    }
+    },
   )
   .post(
-    "/end",
+    '/end',
     async ({ body, set }) => {
       try {
-        await db
-          .update(roleplaySessions)
-          .set({ status: "ended", endedAt: new Date() })
-          .where(eq(roleplaySessions.id, body.sessionId));
-
-        return {
-          sessionId: body.sessionId,
-          status: "ended",
-        };
+        const result = await endSession(body.sessionId);
+        return result;
       } catch (error: any) {
         set.status = 500;
-        return { error: "Failed to end session", details: error.message };
+        return { error: 'Failed to end session', details: error.message };
       }
     },
     {
       body: t.Object({
         sessionId: t.String(),
       }),
-    }
+    },
   );

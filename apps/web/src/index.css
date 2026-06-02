@@ -80,7 +80,8 @@ p.subtitle {
   color: var(--text-secondary);
 }
 
-.form-input, .form-textarea {
+.form-input,
+.form-textarea {
   width: 100%;
   background: rgba(15, 23, 42, 0.6);
   border: 1px solid var(--surface-border);
@@ -92,7 +93,8 @@ p.subtitle {
   transition: all 0.2s ease;
 }
 
-.form-input:focus, .form-textarea:focus {
+.form-input:focus,
+.form-textarea:focus {
   outline: none;
   border-color: var(--accent-color);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
@@ -163,17 +165,24 @@ p.subtitle {
   border-radius: 50%;
 }
 
-.status-Idle .status-dot { background: var(--text-secondary); }
-.status-Connecting .status-dot, .status-Creating .status-dot { 
-  background: #f59e0b; 
+.status-Idle .status-dot {
+  background: var(--text-secondary);
+}
+.status-Connecting .status-dot,
+.status-Creating .status-dot {
+  background: #f59e0b;
   animation: pulse 1.5s infinite;
 }
-.status-Connected .status-dot { 
-  background: var(--success-color); 
+.status-Connected .status-dot {
+  background: var(--success-color);
   box-shadow: 0 0 8px var(--success-color);
 }
-.status-Error .status-dot { background: var(--danger-color); }
-.status-Disconnected .status-dot { background: var(--text-secondary); }
+.status-Error .status-dot {
+  background: var(--danger-color);
+}
+.status-Disconnected .status-dot {
+  background: var(--text-secondary);
+}
 
 /* Log Viewer */
 .log-viewer {
@@ -207,14 +216,26 @@ p.subtitle {
 
 /* Animations */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes pulse {
-  0% { opacity: 1; }
-  50% { opacity: 0.5; }
-  100% { opacity: 1; }
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 
 /* Voice indicator */
@@ -238,12 +259,24 @@ p.subtitle {
 .voice-active .voice-bar {
   animation: voiceWave 1s infinite ease-in-out alternate;
 }
-.voice-active .voice-bar:nth-child(2) { animation-delay: 0.1s; }
-.voice-active .voice-bar:nth-child(3) { animation-delay: 0.2s; }
-.voice-active .voice-bar:nth-child(4) { animation-delay: 0.3s; }
-.voice-active .voice-bar:nth-child(5) { animation-delay: 0.4s; }
+.voice-active .voice-bar:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.voice-active .voice-bar:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.voice-active .voice-bar:nth-child(4) {
+  animation-delay: 0.3s;
+}
+.voice-active .voice-bar:nth-child(5) {
+  animation-delay: 0.4s;
+}
 
 @keyframes voiceWave {
-  0% { height: 8px; }
-  100% { height: 40px; }
+  0% {
+    height: 8px;
+  }
+  100% {
+    height: 40px;
+  }
 }

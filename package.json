@@ -3,5 +3,14 @@
   "private": true,
   "workspaces": [
     "apps/*"
-  ]
+  ],
+  "scripts": {
+    "lint": "bun --filter '*' lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "bun --filter '*' typecheck"
+  },
+  "devDependencies": {
+    "prettier": "^3.8.3"
+  }
 }
