@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia';
 
-export const healthRoute = new Elysia().get('/health', () => ({
-  status: 'ok',
-  service: 'ai-roleplay-api',
-}));
+export const healthRoute = new Elysia().get(
+  '/health',
+  () => ({ status: 'ok', service: 'ai-roleplay-api' }),
+  { detail: { tags: ['Health'] } },
+);

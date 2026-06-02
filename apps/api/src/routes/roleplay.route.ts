@@ -8,16 +8,20 @@ export const roleplayRoute = new Elysia({ prefix: '/roleplay' })
       try {
         const result = await createSession(body.userId, body.scenario, body.persona);
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
         set.status = 500;
-        return { error: 'Failed to start session', details: error.message };
+        return {
+          error: 'Failed to start session',
+          details: error instanceof Error ? error.message : String(error),
+        };
       }
     },
     {
+      detail: { tags: ['Roleplay'] },
       body: t.Object({
-        userId: t.String(),
-        scenario: t.String(),
-        persona: t.String(),
+        userId: t.String({ description: 'Unique identifier for the user' }),
+        scenario: t.String({ description: 'Roleplay scenario description' }),
+        persona: t.String({ description: 'AI persona instructions' }),
       }),
     },
   )
@@ -27,14 +31,18 @@ export const roleplayRoute = new Elysia({ prefix: '/roleplay' })
       try {
         const result = await endSession(body.sessionId);
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
         set.status = 500;
-        return { error: 'Failed to end session', details: error.message };
+        return {
+          error: 'Failed to end session',
+          details: error instanceof Error ? error.message : String(error),
+        };
       }
     },
     {
+      detail: { tags: ['Roleplay'] },
       body: t.Object({
-        sessionId: t.String(),
+        sessionId: t.String({ description: 'Session ID to end' }),
       }),
     },
   );

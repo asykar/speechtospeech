@@ -9,6 +9,25 @@ The project is set up as a monorepo using Bun Workspaces:
 - `apps/api`: The backend built with Bun, ElysiaJS, and Drizzle ORM (MySQL).
 - `apps/web`: The frontend built with React, Vite, and TypeScript.
 
+```
+roleplayai/
+├── .github/             # CI workflow + PR template
+├── apps/
+│   ├── api/             # Backend (Bun + Elysia + Drizzle)
+│   │   └── src/
+│   │       ├── db/      # Schema + DB connection
+│   │       ├── routes/  # Thin route handlers
+│   │       └── services/# Business logic layer
+│   └── web/             # Frontend (React + Vite)
+│       └── src/
+│           ├── components/ # Reusable UI components
+│           ├── hooks/      # Custom React hooks
+│           ├── lib/        # WebRTC client + config
+│           └── pages/      # Page components
+├── CONTRIBUTING.md      # Development guide
+└── docker-compose.yml   # Local MySQL setup
+```
+
 ## Prerequisites
 
 - [Bun](https://bun.sh/) >= 1.x
@@ -77,3 +96,15 @@ The project is set up as a monorepo using Bun Workspaces:
 
 - `bun run dev`: Start Vite development server.
 - `bun run build`: Build for production.
+
+## API Documentation
+
+When the backend is running, interactive Swagger UI is available at:
+
+```
+http://localhost:3001/swagger
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for branching strategy, commit message format, and the PR workflow.

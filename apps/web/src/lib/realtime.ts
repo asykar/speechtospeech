@@ -1,3 +1,5 @@
+import { config as appConfig } from './config';
+
 export type RealtimeStatus =
   | 'Idle'
   | 'Creating Session'
@@ -5,7 +7,7 @@ export type RealtimeStatus =
   | 'Connected'
   | 'Error'
   | 'Disconnected';
-import { config as appConfig } from './config';
+
 export type RealtimeEvent = {
   time: string;
   source: 'client' | 'server';
