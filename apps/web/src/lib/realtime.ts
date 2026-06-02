@@ -10,7 +10,7 @@ export type RealtimeEvent = {
   time: string;
   source: 'client' | 'server';
   type: string;
-  data?: any;
+  data?: unknown;
 };
 
 interface RealtimeConfig {
@@ -35,7 +35,7 @@ export class RealtimeClient {
     this.config = config;
   }
 
-  private logEvent(source: 'client' | 'server', type: string, data?: any) {
+  private logEvent(source: 'client' | 'server', type: string, data?: unknown) {
     this.config.onEvent({
       time: new Date().toLocaleTimeString(),
       source,
@@ -145,10 +145,11 @@ export class RealtimeClient {
         sdp: await sdpResponse.text(),
       };
       await this.pc.setRemoteDescription(answer);
-    } catch (err: any) {
-      console.error(err);
+    } catch (err: unknown) {
+      const error = err as Error;
+      console.error(error);
       this.config.onStatusChange('Error');
-      this.logEvent('client', 'error', err.message);
+      this.logEvent('client', 'error', error.message);
       this.stop();
     }
   }
@@ -161,6 +162,7 @@ export class RealtimeClient {
       session: {
         type: 'realtime',
         model: 'gpt-realtime-2',
+        instructions: instructions,
         output_modalities: ['audio'],
         audio: {
           input: {

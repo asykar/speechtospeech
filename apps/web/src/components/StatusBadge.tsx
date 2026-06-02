@@ -1,4 +1,3 @@
-import React from 'react';
 import { RealtimeStatus } from '../lib/realtime';
 
 interface StatusBadgeProps {

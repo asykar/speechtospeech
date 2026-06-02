@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Mic, Square } from 'lucide-react';
 import { useRealtime } from '../hooks/useRealtime';
 import { StatusBadge } from '../components/StatusBadge';
@@ -6,7 +6,7 @@ import { VoiceIndicator } from '../components/VoiceIndicator';
 import { LogViewer } from '../components/LogViewer';
 
 export default function RoleplayPage() {
-  const [userId, setUserId] = useState(`user-${Math.floor(Math.random() * 10000)}`);
+  const [userId, setUserId] = useState(() => `user-${Math.floor(Math.random() * 10000)}`);
   const [scenario, setScenario] = useState(
     'You are a customer service representative at a bank. I am calling to report a lost credit card.',
   );
