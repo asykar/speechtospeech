@@ -25,6 +25,11 @@ interface RealtimeConfig {
   onAudioStop: () => void;
 }
 
+/**
+ * Class client utama untuk mengelola koneksi WebRTC ke OpenAI Realtime API.
+ * Menangani siklus hidup session dari sisi client, pertukaran deskripsi sesi (SDP),
+ * pengambilan media suara dari microphone, data channel, dan pemutaran audio balasan.
+ */
 export class RealtimeClient {
   private pc: RTCPeerConnection | null = null;
   private dc: RTCDataChannel | null = null;
@@ -37,6 +42,13 @@ export class RealtimeClient {
     this.config = config;
   }
 
+  /**
+   * Helper internal untuk mencatat log aktivitas client/server ke list events di UI.
+   *
+   * @param source - Sumber event ('client' atau 'server').
+   * @param type - Tipe event (nama event).
+   * @param data - Payload tambahan opsional.
+   */
   private logEvent(source: 'client' | 'server', type: string, data?: unknown) {
     this.config.onEvent({
       time: new Date().toLocaleTimeString(),
@@ -46,6 +58,19 @@ export class RealtimeClient {
     });
   }
 
+  /**
+   * Memulai session roleplay dan koneksi WebRTC.
+   * Langkah:
+   * 1. Memanggil backend untuk mencatat awal session di database.
+   * 2. Meminta ephemeral key dari backend.
+   * 3. Menginisialisasi RTCPeerConnection dan element audio.
+   * 4. Meminta akses microphone dan menambahkan track ke koneksi peer.
+   * 5. Membuat Data Channel untuk mendengarkan event dari server OpenAI.
+   * 6. Membuat SDP offer, mengirimnya ke OpenAI, dan memasang SDP answer.
+   *
+   * @throws Error jika langkah database, perolehan token, akses mic, atau pertukaran SDP gagal.
+   * @sideeffect Membuka microphone browser, mengirim data awal, dan mengubah status UI.
+   */
   async start() {
     try {
       console.log('RealtimeClient starting (GA v2)...');
@@ -126,8 +151,10 @@ export class RealtimeClient {
             this.sendSessionUpdate(instructions);
           }
         } else if (event.type === 'error') {
+          // Ketika terjadi error dari sisi server OpenAI, hentikan session secara bersih
+          // dan set status akhir di UI menjadi 'Error' agar user bisa mencoba kembali.
           console.error('Server error event received:', event);
-          this.config.onStatusChange('Error');
+          this.stop('Error');
         } else if (event.type === 'input_audio_buffer.speech_started') {
           this.config.onAudioStart();
         } else if (
@@ -176,6 +203,13 @@ export class RealtimeClient {
     }
   }
 
+  /**
+   * Mengirimkan update konfigurasi session (seperti instruksi prompt baru) melalui Data Channel.
+   * Dipanggil secara otomatis saat koneksi channel berhasil dibuka (session.created).
+   *
+   * @param instructions - String prompt instruksi baru untuk model AI.
+   * @sideeffect Mengirimkan stringified JSON event session.update melalui WebRTC Data Channel.
+   */
   private sendSessionUpdate(instructions?: string) {
     if (!this.dc || this.dc.readyState !== 'open') return;
 
@@ -191,6 +225,17 @@ export class RealtimeClient {
     this.logEvent('client', 'session.update');
   }
 
+  /**
+   * Menghentikan session secara bersih dan membebaskan semua resource hardware.
+   * Langkah:
+   * 1. Menutup koneksi RTCPeerConnection.
+   * 2. Menghentikan semua audio track dari microphone.
+   * 3. Memanggil backend untuk memperbarui status session di database menjadi 'ended'.
+   * 4. Mengubah status UI ke status akhir (default: 'Disconnected').
+   *
+   * @param finalStatus - Status akhir yang akan dipasang di UI (misalnya 'Disconnected' atau 'Error').
+   * @sideeffect Menutup microphone dan koneksi data, serta mengirim request HTTP POST ke backend.
+   */
   async stop(finalStatus: RealtimeStatus = 'Disconnected') {
     if (this.pc) {
       this.pc.close();

@@ -6,6 +6,12 @@ interface LogViewerProps {
   events: RealtimeEvent[];
 }
 
+/**
+ * Komponen panel log untuk menampilkan rekam kejadian komunikasi WebRTC secara dinamis.
+ * Secara otomatis melakukan scroll kebawah (auto-scroll) setiap kali ada event baru masuk.
+ *
+ * @param props - Object props berisi daftar events realtime yang akan ditampilkan.
+ */
 export function LogViewer({ events }: LogViewerProps) {
   const logEndRef = useRef<HTMLDivElement>(null);
 

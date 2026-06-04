@@ -6,6 +6,15 @@ import { healthRoute } from './routes/health.route';
 import { roleplayRoute } from './routes/roleplay.route';
 import { realtimeRoute } from './routes/realtime.route';
 
+/**
+ * Entry point utama untuk server backend ElysiaJS.
+ * Menginisialisasi modul API, mengatur middleware global (CORS, Swagger),
+ * meregistrasikan rute endpoint, dan memulai listener server.
+ *
+ * Efek Samping:
+ * - Menjalankan server HTTP pada port yang ditentukan di env.PORT.
+ */
+
 const app = new Elysia()
   .use(
     swagger({

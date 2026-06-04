@@ -12,6 +12,10 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "prettier": "^3.8.3"
+    "drizzle-kit": "^0.31.10",
+    "eslint": "^10.4.1",
+    "prettier": "^3.8.3",
+    "typescript": "^5.7.3",
+    "vite": "^8.0.12"
   }
 }

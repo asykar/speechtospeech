@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+/**
+ * Schema validasi untuk environment variables menggunakan Zod.
+ * Memastikan semua konfigurasi penting (API Key, Database URL, dll)
+ * tersedia dan valid sebelum backend berjalan.
+ */
 const envSchema = z.object({
   PORT: z.coerce.number().default(3001),
   OPENAI_API_KEY: z.string().min(1, 'OPENAI_API_KEY is required'),

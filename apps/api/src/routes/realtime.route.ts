@@ -2,6 +2,15 @@ import { Elysia, t } from 'elysia';
 import { createRealtimeEphemeralToken } from '../services/openai.service';
 import { getSession } from '../services/roleplay.service';
 
+/**
+ * Mendefinisikan rute HTTP untuk integrasi OpenAI Realtime WebRTC.
+ * Rute ini dipanggil oleh frontend untuk memperoleh ephemeral client secret key.
+ *
+ * Endpoint:
+ * - POST `/realtime/session` - Memvalidasi kepemilikan session dari database,
+ *   kemudian melempar permintaan token ke OpenAI Realtime.
+ *   Mengembalikan status 404 jika session/user tidak valid, atau 409 jika session telah ditutup.
+ */
 export const realtimeRoute = new Elysia({ prefix: '/realtime' }).post(
   '/session',
   async ({ body, set }) => {

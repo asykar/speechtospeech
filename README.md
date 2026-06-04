@@ -493,7 +493,18 @@ Coba reinstall dependency:
 bun install --force
 ```
 
-Jika masih terjadi, kemungkinan ada file lock di Windows. Tutup proses terminal/editor yang mengakses `node_modules`, lalu ulangi install.
+Jika masih terjadi, kemungkinan ada file lock di Windows. Anda dapat mematikan seluruh instansi proses Node.js dan Bun yang sedang berjalan di background menggunakan terminal:
+
+```bash
+taskkill /f /im node.exe; taskkill /f /im bun.exe; taskkill /f /im vite.exe
+```
+
+Setelah itu, bersihkan folder `node_modules` dan lakukan instalasi ulang secara bersih:
+
+```bash
+Remove-Item -Recurse -Force node_modules
+bun install --frozen-lockfile
+```
 
 ### Backend gagal start karena env
 

@@ -5,6 +5,17 @@ import { StatusBadge } from '../components/StatusBadge';
 import { VoiceIndicator } from '../components/VoiceIndicator';
 import { LogViewer } from '../components/LogViewer';
 
+/**
+ * Komponen halaman utama untuk aplikasi AI Roleplay.
+ * Halaman ini menyediakan form untuk input User ID, Skenario, dan Persona AI,
+ * serta kontrol untuk memulai dan menghentikan session interaksi suara secara realtime.
+ *
+ * Dipanggil sebagai komponen utama yang dirender di dalam App.tsx.
+ *
+ * Side effect:
+ * - Menginisialisasi mic recorder dan memicu koneksi peer WebRTC ke OpenAI saat tombol "Start" ditekan.
+ * - Memperbarui status koneksi dan menampilkan log kejadian di panel log.
+ */
 export default function RoleplayPage() {
   const [userId, setUserId] = useState(() => `user-${Math.floor(Math.random() * 10000)}`);
   const [scenario, setScenario] = useState(
@@ -20,6 +31,13 @@ export default function RoleplayPage() {
     persona,
   });
 
+  // Menentukan apakah form input dapat diedit.
+  // Input dapat diedit saat status idle, koneksi terputus, atau terjadi error (agar user bisa memperbaiki input/env).
+  const canEditForm = status === 'Idle' || status === 'Disconnected' || status === 'Error';
+
+  // Menentukan apakah user dapat memulai session roleplay.
+  const canStart = status === 'Idle' || status === 'Disconnected' || status === 'Error';
+
   return (
     <div className="glass-panel">
       <h1>AI Roleplay</h1>
@@ -32,7 +50,7 @@ export default function RoleplayPage() {
           className="form-input"
           value={userId}
           onChange={(e) => setUserId(e.target.value)}
-          disabled={status !== 'Idle' && status !== 'Disconnected'}
+          disabled={!canEditForm}
         />
       </div>
 
@@ -42,7 +60,7 @@ export default function RoleplayPage() {
           className="form-textarea"
           value={scenario}
           onChange={(e) => setScenario(e.target.value)}
-          disabled={status !== 'Idle' && status !== 'Disconnected'}
+          disabled={!canEditForm}
         />
       </div>
 
@@ -52,7 +70,7 @@ export default function RoleplayPage() {
           className="form-textarea"
           value={persona}
           onChange={(e) => setPersona(e.target.value)}
-          disabled={status !== 'Idle' && status !== 'Disconnected'}
+          disabled={!canEditForm}
         />
       </div>
 
@@ -69,19 +87,13 @@ export default function RoleplayPage() {
       </div>
 
       <div style={{ display: 'flex', gap: '1rem' }}>
-        <button
-          className="btn btn-primary"
-          onClick={start}
-          disabled={
-            status === 'Connecting' || status === 'Connected' || status === 'Creating Session'
-          }
-        >
-          <Mic size={18} /> Start Roleplay
+        <button className="btn btn-primary" onClick={start} disabled={!canStart}>
+          <Mic size={18} /> Start
         </button>
         <button
           className="btn btn-danger"
           onClick={stop}
-          disabled={status === 'Idle' || status === 'Disconnected'}
+          disabled={status === 'Idle' || status === 'Disconnected' || status === 'Error'}
         >
           <Square size={18} fill="currentColor" /> Stop
         </button>

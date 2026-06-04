@@ -1,6 +1,11 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { Elysia } from 'elysia';
 
+/**
+ * Uji coba integrasi (integration testing) untuk route roleplay dan realtime.
+ * Menggunakan mock module Bun untuk mengisolasi fungsionalitas database (Drizzle)
+ * dan layanan API eksternal (OpenAI Realtime API).
+ */
 // Define mock data and mock implementation
 const mockSessions: Record<
   string,

@@ -4,6 +4,13 @@ interface VoiceIndicatorProps {
   isActive: boolean;
 }
 
+/**
+ * Komponen UI untuk memberikan visual feedback saat terjadi aktivitas suara.
+ * Menampilkan bar animasi gelombang suara (waveform) yang bergerak aktif
+ * ketika user atau AI sedang berbicara.
+ *
+ * @param props - Object props berisi flag isActive yang menandakan apakah ada aktivitas suara terdeteksi.
+ */
 export function VoiceIndicator({ isActive }: VoiceIndicatorProps) {
   return (
     <div className={`voice-indicator ${isActive ? 'voice-active' : ''}`}>
